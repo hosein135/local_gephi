@@ -228,7 +228,6 @@ let
     "''${GEPHI_BIN}" --nosplash --userdir "$userdir" \
       -J-javaagent:"''${GEPHI_QUIET_JAR}" \
       -J--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED \
-      -J-Dorg.gephi.perspective.default=PreviewGroup \
       "$gexf"
     status=$?
     set -e

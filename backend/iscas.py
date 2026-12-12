@@ -327,10 +327,10 @@ def build_friends() -> dict:
     """Four people in a square. One SQLite file and one GEXF file."""
     name = "friends"
     nodes = [
-        {"name": "Ada", "kind": "person", "gate": "", "rank": 0, "x": -220.0, "y": 160.0, "size": 70.0, "color": (29, 78, 137)},
-        {"name": "Grace", "kind": "person", "gate": "", "rank": 0, "x": 220.0, "y": 160.0, "size": 70.0, "color": (184, 67, 47)},
-        {"name": "Alan", "kind": "person", "gate": "", "rank": 0, "x": 220.0, "y": -160.0, "size": 70.0, "color": (15, 118, 110)},
-        {"name": "Edsger", "kind": "person", "gate": "", "rank": 0, "x": -220.0, "y": -160.0, "size": 70.0, "color": (120, 53, 15)},
+        {"name": "Ada", "kind": "person", "gate": "", "rank": 0, "x": -120.0, "y": 80.0, "size": 16.0, "color": (29, 78, 137)},
+        {"name": "Grace", "kind": "person", "gate": "", "rank": 0, "x": 120.0, "y": 80.0, "size": 16.0, "color": (184, 67, 47)},
+        {"name": "Alan", "kind": "person", "gate": "", "rank": 0, "x": 120.0, "y": -80.0, "size": 16.0, "color": (15, 118, 110)},
+        {"name": "Edsger", "kind": "person", "gate": "", "rank": 0, "x": -120.0, "y": -80.0, "size": 16.0, "color": (120, 53, 15)},
     ]
     wires = [("Ada", "Grace"), ("Grace", "Alan"), ("Alan", "Edsger"), ("Edsger", "Ada")]
     LITE_DIR.mkdir(parents=True, exist_ok=True)

@@ -59,8 +59,8 @@ public final class QuietDialogs {
     }
 
     /**
-     * Overview is an OpenGL view and stays blank when the VM has no usable GL.
-     * Preview draws with Java2D, so the same graph is visible there.
+     * c17 already draws in Overview. Labels stay off until the text model is
+     * switched on, so the nodes have no names. Friends is shown in that same view.
      */
     private static void showPreview() {
         if (previewRefreshes >= 4) {
@@ -71,7 +71,10 @@ public final class QuietDialogs {
             Object modules = modulesClass.getMethod("getDefault").invoke(null);
             Object module = null;
             Method findModule = modulesClass.getMethod("findCodeNameBase", String.class);
-            for (String codeName : new String[] {"org.gephi.preview.api", "org.gephi.preview-api"}) {
+            for (String codeName : new String[] {
+                "org.gephi.graph.api", "org.gephi.graph-api",
+                "org.gephi.preview.api", "org.gephi.preview-api"
+            }) {
                 module = findModule.invoke(modules, codeName);
                 if (module != null) {
                     break;
@@ -112,44 +115,67 @@ public final class QuietDialogs {
                 return;
             }
 
-            Class<?> previewClass = Class.forName("org.gephi.preview.api.PreviewController", true, cl);
-            Object previewController = lookupOne.invoke(lookup, previewClass);
-            if (previewController == null) {
-                return;
-            }
-            // First build registers the preview properties. Then labels can be turned on.
-            previewClass.getMethod("refreshPreview").invoke(previewController);
-            Object previewModel = previewClass.getMethod("getModel").invoke(previewController);
-            if (previewModel != null) {
-                Object props = previewModel.getClass().getMethod("getProperties").invoke(previewModel);
-                Method put = props.getClass().getMethod("putValue", String.class, Object.class);
-                put.invoke(props, "node.label.show", Boolean.TRUE);
-                put.invoke(props, "edge.show", Boolean.TRUE);
-                put.invoke(props, "edge.thickness", Float.valueOf(2f));
-                Class<?> fontClass = Class.forName("java.awt.Font");
-                Object font = fontClass.getConstructor(String.class, int.class, int.class)
-                    .newInstance("Dialog", Integer.valueOf(1), Integer.valueOf(18));
-                put.invoke(props, "node.label.font", font);
-                put.invoke(props, "node.label.proportinalSize", Boolean.FALSE);
-                previewClass.getMethod("refreshPreview").invoke(previewController);
-            }
-
-            Class<?> perspectiveApi = Class.forName("org.gephi.perspective.api.PerspectiveController", true, cl);
-            Object perspectiveController = lookupOne.invoke(lookup, perspectiveApi);
-            Class<?> perspectiveType = Class.forName("org.gephi.perspective.spi.Perspective", true, cl);
-            Object[] perspectives = (Object[]) perspectiveApi.getMethod("getPerspectives").invoke(perspectiveController);
-            Method select = perspectiveApi.getMethod("selectPerspective", perspectiveType);
-            for (Object perspective : perspectives) {
-                String id = String.valueOf(perspectiveType.getMethod("getName").invoke(perspective));
-                String title = String.valueOf(perspectiveType.getMethod("getDisplayName").invoke(perspective));
-                if ("PreviewGroup".equals(id) || "Preview".equalsIgnoreCase(title)) {
-                    select.invoke(perspectiveController, perspective);
-                    break;
-                }
-            }
+            enableOverviewLabels(modules, modulesClass, graphModel);
             previewRefreshes++;
         } catch (Throwable ignored) {
             // Gephi is still starting. The next tick tries again.
+        }
+    }
+
+    private static void enableOverviewLabels(Object modules, Class<?> modulesClass, Object graphModel)
+        throws Exception {
+        Method findModule = modulesClass.getMethod("findCodeNameBase", String.class);
+        Object vizModule = null;
+        for (String codeName : new String[] {
+            "org.gephi.visualization.impl",
+            "org.gephi.visualizationimpl",
+            "org.gephi.visualization"
+        }) {
+            vizModule = findModule.invoke(modules, codeName);
+            if (vizModule != null) {
+                break;
+            }
+        }
+        if (vizModule == null) {
+            return;
+        }
+        ClassLoader cl = (ClassLoader) vizModule.getClass().getMethod("getClassLoader").invoke(vizModule);
+        Class<?> vizClass = Class.forName("org.gephi.visualization.VizController", true, cl);
+        Object viz = vizClass.getMethod("getInstance").invoke(null);
+        Object vizModel = vizClass.getMethod("getVizModel").invoke(viz);
+        Object textModel = vizModel.getClass().getMethod("getTextModel").invoke(vizModel);
+        textModel.getClass().getMethod("setShowNodeLabels", boolean.class).invoke(textModel, Boolean.TRUE);
+        try {
+            textModel.getClass().getMethod("setNodeSizeFactor", float.class).invoke(textModel, Float.valueOf(0.8f));
+        } catch (NoSuchMethodException ignored) {
+            // This Gephi build names the label-size setter differently.
+        }
+
+        Object nodeTable = graphModel.getClass().getMethod("getNodeTable").invoke(graphModel);
+        Object labelColumn = null;
+        for (String columnName : new String[] {"Label", "label"}) {
+            labelColumn = nodeTable.getClass().getMethod("getColumn", String.class).invoke(nodeTable, columnName);
+            if (labelColumn != null) {
+                break;
+            }
+        }
+        if (labelColumn != null) {
+            Class<?> columnClass = Class.forName("org.gephi.graph.api.Column", true, cl);
+            Object columns = java.lang.reflect.Array.newInstance(columnClass, 1);
+            java.lang.reflect.Array.set(columns, 0, labelColumn);
+            for (Method method : textModel.getClass().getMethods()) {
+                if ("setNodeTextColumns".equals(method.getName()) && method.getParameterCount() == 1) {
+                    method.invoke(textModel, columns);
+                    break;
+                }
+            }
+        }
+        for (Method method : viz.getClass().getMethods()) {
+            String name = method.getName();
+            if (method.getParameterCount() == 0
+                && ("centerOnGraph".equals(name) || "resetCamera".equals(name))) {
+                method.invoke(viz);
+            }
         }
     }
 

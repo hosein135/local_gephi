@@ -18,8 +18,8 @@
           <attvalue for="1" value=""/>
           <attvalue for="2" value="0"/>
         </attvalues>
-        <viz:position x="-220.0" y="160.0" z="0.0"/>
-        <viz:size value="70.0"/>
+        <viz:position x="-120.0" y="80.0" z="0.0"/>
+        <viz:size value="16.0"/>
         <viz:color r="29" g="78" b="137"/>
       </node>
       <node id="Grace" label="Grace">
@@ -28,8 +28,8 @@
           <attvalue for="1" value=""/>
           <attvalue for="2" value="0"/>
         </attvalues>
-        <viz:position x="220.0" y="160.0" z="0.0"/>
-        <viz:size value="70.0"/>
+        <viz:position x="120.0" y="80.0" z="0.0"/>
+        <viz:size value="16.0"/>
         <viz:color r="184" g="67" b="47"/>
       </node>
       <node id="Alan" label="Alan">
@@ -38,8 +38,8 @@
           <attvalue for="1" value=""/>
           <attvalue for="2" value="0"/>
         </attvalues>
-        <viz:position x="220.0" y="-160.0" z="0.0"/>
-        <viz:size value="70.0"/>
+        <viz:position x="120.0" y="-80.0" z="0.0"/>
+        <viz:size value="16.0"/>
         <viz:color r="15" g="118" b="110"/>
       </node>
       <node id="Edsger" label="Edsger">
@@ -48,8 +48,8 @@
           <attvalue for="1" value=""/>
           <attvalue for="2" value="0"/>
         </attvalues>
-        <viz:position x="-220.0" y="-160.0" z="0.0"/>
-        <viz:size value="70.0"/>
+        <viz:position x="-120.0" y="-80.0" z="0.0"/>
+        <viz:size value="16.0"/>
         <viz:color r="120" g="53" b="15"/>
       </node>
     </nodes>
