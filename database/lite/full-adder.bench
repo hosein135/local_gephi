@@ -1,0 +1,15 @@
+# full-adder
+# 3 inputs
+# 2 outputs
+# 5 gates
+
+INPUT(a)
+INPUT(b)
+INPUT(cin)
+OUTPUT(sum)
+OUTPUT(cout)
+axb = XOR(a, b)
+sum = XOR(axb, cin)
+ab = AND(a, b)
+caxb = AND(cin, axb)
+cout = OR(ab, caxb)

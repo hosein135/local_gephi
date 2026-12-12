@@ -1,8 +1,8 @@
 """ISCAS'85 combinational benchmarks as a SQLite netlist and Gephi GEXF files.
 
 The .bench files are the public ISCAS'85 suite (Brglez and Fujiwara, 1985),
-retrieved from the copy vendored by https://github.com/SiddharthaG09/gridlock
-(upstream mirror: https://www.pld.ttu.ee/~maksim/benchmarks/iscas85/bench/).
+The bench files are stored in this repository. The old TalTech directory
+https://www.pld.ttu.ee/~maksim/benchmarks/iscas85/bench/ is not available.
 Functional names follow the Hansen, Yalcin, and Hayes study and the USC
 SPORT-lab listing of the same netlists.
 """
@@ -18,10 +18,46 @@ from pathlib import Path
 
 ROOT = Path(os.environ.get("GEPHI_IC_ROOT", Path(__file__).resolve().parents[1]))
 BENCH_DIR = ROOT / "database" / "iscas85"
+LITE_DIR = ROOT / "database" / "lite"
 DB_PATH = Path(os.environ.get("GEPHI_IC_DB", ROOT / "database" / "iscas85.sqlite"))
 GEXF_DIR = Path(os.environ.get("GEPHI_IC_GEXF", ROOT / "database" / "gexf"))
 
-SOURCE = "https://github.com/SiddharthaG09/gridlock/tree/master/benchmarks"
+REPO = "https://github.com/hosein135/local_gephi"
+SOURCE = REPO
+
+# Tiny circuits kept in the repo. Each one is its own SQLite file and GEXF file.
+LITE = [
+    ("half-adder", "Arithmetic", "1-bit half adder"),
+    ("full-adder", "Arithmetic", "1-bit full adder"),
+    ("mux2", "Select", "2-to-1 multiplexer"),
+]
+
+SCHEMA = """
+CREATE TABLE circuits (
+  name TEXT PRIMARY KEY,
+  role TEXT NOT NULL,
+  function TEXT NOT NULL,
+  source TEXT NOT NULL,
+  n_inputs INTEGER NOT NULL,
+  n_outputs INTEGER NOT NULL,
+  n_gates INTEGER NOT NULL,
+  n_wires INTEGER NOT NULL
+);
+CREATE TABLE nodes (
+  circuit TEXT NOT NULL,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  gate TEXT NOT NULL,
+  rank INTEGER NOT NULL,
+  PRIMARY KEY (circuit, name)
+);
+CREATE TABLE wires (
+  circuit TEXT NOT NULL,
+  src TEXT NOT NULL,
+  dst TEXT NOT NULL
+);
+CREATE INDEX wires_circuit ON wires(circuit);
+"""
 
 # Order is the usual small-to-large listing of the eleven ISCAS'85 circuits.
 CATALOG = [
@@ -224,34 +260,7 @@ def build() -> list[dict]:
     if DB_PATH.exists():
         DB_PATH.unlink()
     connection = sqlite3.connect(DB_PATH)
-    connection.executescript(
-        """
-        CREATE TABLE circuits (
-          name TEXT PRIMARY KEY,
-          role TEXT NOT NULL,
-          function TEXT NOT NULL,
-          source TEXT NOT NULL,
-          n_inputs INTEGER NOT NULL,
-          n_outputs INTEGER NOT NULL,
-          n_gates INTEGER NOT NULL,
-          n_wires INTEGER NOT NULL
-        );
-        CREATE TABLE nodes (
-          circuit TEXT NOT NULL,
-          name TEXT NOT NULL,
-          kind TEXT NOT NULL,
-          gate TEXT NOT NULL,
-          rank INTEGER NOT NULL,
-          PRIMARY KEY (circuit, name)
-        );
-        CREATE TABLE wires (
-          circuit TEXT NOT NULL,
-          src TEXT NOT NULL,
-          dst TEXT NOT NULL
-        );
-        CREATE INDEX wires_circuit ON wires(circuit);
-        """
-    )
+    connection.executescript(SCHEMA)
 
     for name, role, function in CATALOG:
         path = BENCH_DIR / f"{name}.bench"
@@ -314,8 +323,58 @@ def build() -> list[dict]:
     return summaries
 
 
+def build_lite() -> list[dict]:
+    """One small SQLite database and one GEXF file per textbook circuit."""
+    LITE_DIR.mkdir(parents=True, exist_ok=True)
+    summaries: list[dict] = []
+    for name, role, function in LITE:
+        parsed = parse_bench(LITE_DIR / f"{name}.bench")
+        summary, nodes, wires = circuit_rows(name, role, function, parsed)
+        summaries.append(summary)
+        db_path = LITE_DIR / f"{name}.sqlite"
+        if db_path.exists():
+            db_path.unlink()
+        connection = sqlite3.connect(db_path)
+        connection.executescript(SCHEMA)
+        connection.execute(
+            """
+            INSERT INTO circuits (name, role, function, source, n_inputs, n_outputs, n_gates, n_wires)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                summary["name"],
+                summary["role"],
+                summary["function"],
+                REPO,
+                summary["n_inputs"],
+                summary["n_outputs"],
+                summary["n_gates"],
+                summary["n_wires"],
+            ),
+        )
+        connection.executemany(
+            "INSERT INTO nodes (circuit, name, kind, gate, rank) VALUES (?, ?, ?, ?, ?)",
+            [(name, node["name"], node["kind"], node["gate"], node["rank"]) for node in nodes],
+        )
+        connection.executemany(
+            "INSERT INTO wires (circuit, src, dst) VALUES (?, ?, ?)",
+            [(name, src, dst) for src, dst in wires],
+        )
+        connection.commit()
+        connection.close()
+        write_gexf(
+            LITE_DIR / f"{name}.gexf",
+            name,
+            f"{function}. Source: {REPO}",
+            nodes,
+            wires,
+        )
+    return summaries
+
+
 def main() -> None:
     summaries = build()
+    lite = build_lite()
     c17 = next(item for item in summaries if item["name"] == "c17")
     if c17["n_gates"] != 6 or c17["n_inputs"] != 5 or c17["n_outputs"] != 2:
         raise SystemExit(f"c17 did not parse as the published 5/2/6 netlist: {c17}")
@@ -323,6 +382,7 @@ def main() -> None:
     print(f"Loaded {len(summaries)} ISCAS'85 circuits, {total_gates} gates")
     print(f"SQLite: {DB_PATH}")
     print(f"GEXF:   {GEXF_DIR}")
+    print(f"Lite:   {LITE_DIR} ({len(lite)} databases)")
     print("Open a circuit with: gephi-ic-open c17")
     for item in summaries:
         print(

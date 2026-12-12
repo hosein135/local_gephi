@@ -1,0 +1,11 @@
+# half-adder
+# 2 inputs
+# 2 outputs
+# 2 gates
+
+INPUT(a)
+INPUT(b)
+OUTPUT(sum)
+OUTPUT(cout)
+sum = XOR(a, b)
+cout = AND(a, b)

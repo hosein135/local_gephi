@@ -1,10 +1,10 @@
 # ISCAS'85 circuit explorer
 
-The public [ISCAS'85](https://www.pld.ttu.ee/~maksim/benchmarks/iscas85/bench/) combinational benchmarks, opened in the [Gephi](https://gephi.org) desktop window. The layout follows `../neo4j`: a Nix flake pinned with tack, and a database built from a published dataset. Gephi shows the graph.
+The public ISCAS'85 combinational benchmarks, opened in the [Gephi](https://gephi.org) desktop window. The project repository is [hosein135/local_gephi](https://github.com/hosein135/local_gephi). The layout follows `../neo4j`: a Nix flake pinned with tack, and a database built from a published dataset. Gephi shows the graph.
 
 Gephi is **`pkgs.gephi`** from NixOS 25.05 (Gephi 0.10.1). There is no Postgres and no Neo4j service. The database is SQLite. Each circuit is also written as GEXF 1.3, the format Gephi 0.10 writes and opens.
 
-The eleven netlists are the gate-level suite released by Franc Brglez and Hideo Fujiwara at ISCAS 1985 and reused ever since for test, synthesis, and physical design. The files in `database/iscas85/` were retrieved from the copy in [SiddharthaG09/gridlock](https://github.com/SiddharthaG09/gridlock/tree/master/benchmarks), which matches the TalTech mirror of those netlists. What each circuit implements follows Hansen, Yalcin, and Hayes and the [USC SPORT-lab listing](https://sportlab.usc.edu/~msabrishami/benchmarks.html):
+The eleven netlists are the gate-level suite released by Franc Brglez and Hideo Fujiwara at ISCAS 1985 and reused ever since for test, synthesis, and physical design. They are stored in this repository under `database/iscas85/`. The old TalTech directory `https://www.pld.ttu.ee/~maksim/benchmarks/iscas85/bench/` is not available. What each circuit implements follows Hansen, Yalcin, and Hayes and the [USC SPORT-lab listing](https://sportlab.usc.edu/~msabrishami/benchmarks.html):
 
 | Circuit | What it is |
 | --- | --- |
@@ -19,6 +19,14 @@ The eleven netlists are the gate-level suite released by Franc Brglez and Hideo 
 | c5315 | 9-bit ALU |
 | c6288 | 16×16 combinational multiplier |
 | c7552 | 32-bit adder and magnitude comparator |
+
+Three more databases are small enough to keep next to the bench files, in `database/lite/`. Each one is a `.bench` file, its own SQLite file, and a GEXF file:
+
+| Database | What it is |
+| --- | --- |
+| half-adder | 1-bit half adder |
+| full-adder | 1-bit full adder |
+| mux2 | 2-to-1 multiplexer |
 
 ## Requirements
 

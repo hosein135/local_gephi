@@ -126,6 +126,9 @@ let
       *.gexf|/*|./*|../*)
         gexf="$arg"
         ;;
+      half-adder|full-adder|mux2)
+        gexf="''${GEPHI_IC_ROOT}/database/lite/''${arg}.gexf"
+        ;;
       *)
         gexf="''${GEPHI_IC_GEXF}/''${arg}.gexf"
         ;;
