@@ -222,10 +222,12 @@ let
     fi
     info "Opening $gexf"
     set +e
+    # A bare path after --nosplash/--userdir is ignored ("Ignored unknown option").
+    # The launcher only accepts files through --open.
     "''${GEPHI_BIN}" --nosplash --userdir "$userdir" \
       -J-javaagent:"''${GEPHI_QUIET_JAR}" \
       -J--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED \
-      "$gexf"
+      --open "$gexf"
     status=$?
     set -e
     exit "$status"
