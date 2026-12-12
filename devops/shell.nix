@@ -25,6 +25,7 @@ let
     pkgs.openbox
     pkgs.libglvnd
     pkgs.mesa
+    pkgs.xdotool
   ] else [ ];
 
   quietManifest = pkgs.writeText "gephi-ic-quiet.mf" ''
@@ -150,15 +151,58 @@ let
       info "Gephi window on DISPLAY=''${DISPLAY}"
     fi
     userdir="''${GEPHI_IC_ROOT}/.gephi-user"
+    prefs="$userdir/config/Preferences"
     mkdir -p \
-      "$userdir/config/Preferences/org/gephi/branding" \
-      "$userdir/config/Preferences/org/gephi/desktop"
-    printf '%s\n' 'check_latest_version=false' \
-      > "$userdir/config/Preferences/org/gephi/branding/desktop.properties"
+      "$prefs/org/gephi/branding" \
+      "$prefs/org/gephi/desktop" \
+      "$prefs/org/gephi/welcome" \
+      "$prefs/org/gephi/desktopbranding"
+    # NbPreferences path is the module code-name. Gephi's modules use either
+    # the Java package or the Maven id, so write both.
     printf '%s\n' 'WelcomeScreen_Open_Startup=false' \
-      > "$userdir/config/Preferences/org/gephi/desktop/welcome.properties"
+      | tee \
+        "$prefs/org/gephi/desktop/welcome.properties" \
+        "$prefs/org/gephi/welcome/screen.properties" \
+        "$prefs/org/gephi/welcomescreen.properties" \
+        >/dev/null
+    printf '%s\n' 'check_latest_version=false' \
+      | tee \
+        "$prefs/org/gephi/branding/desktop.properties" \
+        "$prefs/org/gephi/desktop/branding.properties" \
+        "$prefs/org/gephi/desktopbranding.properties" \
+        >/dev/null
     printf '%s\n' 'ReportPanel_autoscale=true' \
-      > "$userdir/config/Preferences/org/gephi/desktop/importer.properties"
+      > "$prefs/org/gephi/desktop/importer.properties"
+    # Welcome is not modal. Unmap it at the X server so it is gone even when
+    # Swing's close button only calls setVisible(false), which Linux ignores.
+    # Import report is modal: Return accepts it so the graph still loads.
+    dismiss_pid=""
+    if command -v xdotool >/dev/null 2>&1; then
+      (
+        i=0
+        while [ "$i" -lt 300 ]; do
+          i=$((i + 1))
+          for id in $(xdotool search --onlyvisible --name '^Welcome$' 2>/dev/null || true); do
+            xdotool windowunmap "$id" >/dev/null 2>&1 || true
+          done
+          for id in $(xdotool search --onlyvisible --name '^Welcome to Gephi$' 2>/dev/null || true); do
+            xdotool windowunmap "$id" >/dev/null 2>&1 || true
+          done
+          for id in $(xdotool search --onlyvisible --name '^New release of Gephi' 2>/dev/null || true); do
+            xdotool key --window "$id" Escape >/dev/null 2>&1 || true
+          done
+          for id in $(xdotool search --onlyvisible --name '^Import report$' 2>/dev/null || true); do
+            xdotool key --window "$id" Return >/dev/null 2>&1 || true
+          done
+          sleep 0.05
+        done
+      ) &
+      dismiss_pid=$!
+    fi
+    trap 'if [ -n "''${dismiss_pid:-}" ]; then kill "$dismiss_pid" 2>/dev/null || true; fi; gephi_x_cleanup' EXIT
+    trap 'if [ -n "''${dismiss_pid:-}" ]; then kill "$dismiss_pid" 2>/dev/null || true; fi; gephi_x_cleanup; exit 130' INT
+    trap 'if [ -n "''${dismiss_pid:-}" ]; then kill "$dismiss_pid" 2>/dev/null || true; fi; gephi_x_cleanup; exit 143' TERM
+    trap 'if [ -n "''${dismiss_pid:-}" ]; then kill "$dismiss_pid" 2>/dev/null || true; fi; gephi_x_cleanup; exit 143' HUP
     # pkgs.gephi links JOGL against Nix Mesa. A VM GPU leaves the overview
     # on "Initializing...". llvmpipe is the software driver from that Mesa.
     export LIBGL_ALWAYS_SOFTWARE=true
