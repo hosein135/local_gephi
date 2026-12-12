@@ -4,6 +4,7 @@ import java.awt.AWTEvent;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dialog;
+import java.awt.Font;
 import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.WindowAdapter;
@@ -34,7 +35,6 @@ public final class QuietDialogs {
         Collections.newSetFromMap(new IdentityHashMap<Window, Boolean>());
     private static final Set<Window> CLICKED =
         Collections.newSetFromMap(new IdentityHashMap<Window, Boolean>());
-    private static int previewRefreshes = 0;
 
     private QuietDialogs() {}
 
@@ -47,39 +47,30 @@ public final class QuietDialogs {
         Timer timer = new Timer(30, event -> sweep());
         timer.setRepeats(true);
         timer.start();
-        Timer preview = new Timer(700, event -> showPreview());
-        preview.setRepeats(true);
-        preview.start();
-        Timer stop = new Timer(20000, event -> {
+        Timer labels = new Timer(700, event -> showNodeLabels());
+        labels.setRepeats(true);
+        labels.start();
+        Timer stop = new Timer(45000, event -> {
             timer.stop();
-            preview.stop();
+            labels.stop();
         });
         stop.setRepeats(false);
         stop.start();
     }
 
     /**
-     * c17 already draws in Overview. Labels stay off until the text model is
-     * switched on, so the nodes have no names. Friends is shown in that same view.
+     * Overview leaves node labels off (VizConfig.defaultShowNodeLabels is false).
+     * The workspace view is created after the file loads, so this keeps applying
+     * until that view exists. Gephi 0.10.1 reads the text from the node label
+     * when no text column is selected, which is the GEXF label ("500 NAND").
      */
-    private static void showPreview() {
-        if (previewRefreshes >= 4) {
-            return;
-        }
+    private static void showNodeLabels() {
         try {
             Class<?> modulesClass = Class.forName("org.openide.modules.Modules");
             Object modules = modulesClass.getMethod("getDefault").invoke(null);
-            Object module = null;
-            Method findModule = modulesClass.getMethod("findCodeNameBase", String.class);
-            for (String codeName : new String[] {
-                "org.gephi.graph.api", "org.gephi.graph-api",
-                "org.gephi.preview.api", "org.gephi.preview-api"
-            }) {
-                module = findModule.invoke(modules, codeName);
-                if (module != null) {
-                    break;
-                }
-            }
+            Object module = findModule(modules, modulesClass, new String[] {
+                "org.gephi.graph.api", "org.gephi.graph-api"
+            });
             if (module == null) {
                 return;
             }
@@ -114,27 +105,20 @@ public final class QuietDialogs {
             if (nodes <= 0) {
                 return;
             }
-
-            enableOverviewLabels(modules, modulesClass, graphModel);
-            previewRefreshes++;
+            enableOverviewLabels(modules, modulesClass);
         } catch (Throwable ignored) {
             // Gephi is still starting. The next tick tries again.
         }
     }
 
-    private static void enableOverviewLabels(Object modules, Class<?> modulesClass, Object graphModel)
-        throws Exception {
-        Method findModule = modulesClass.getMethod("findCodeNameBase", String.class);
-        Object vizModule = null;
-        for (String codeName : new String[] {
+    private static void enableOverviewLabels(Object modules, Class<?> modulesClass) throws Exception {
+        Object vizModule = findModule(modules, modulesClass, new String[] {
             "org.gephi.visualization.impl",
             "org.gephi.visualizationimpl",
             "org.gephi.visualization"
-        }) {
-            vizModule = findModule.invoke(modules, codeName);
-            if (vizModule != null) {
-                break;
-            }
+        });
+        if (vizModule == null) {
+            vizModule = moduleWithClass(modules, modulesClass, "org.gephi.visualization.VizController");
         }
         if (vizModule == null) {
             return;
@@ -142,41 +126,77 @@ public final class QuietDialogs {
         ClassLoader cl = (ClassLoader) vizModule.getClass().getMethod("getClassLoader").invoke(vizModule);
         Class<?> vizClass = Class.forName("org.gephi.visualization.VizController", true, cl);
         Object viz = vizClass.getMethod("getInstance").invoke(null);
-        Object vizModel = vizClass.getMethod("getVizModel").invoke(viz);
-        Object textModel = vizModel.getClass().getMethod("getTextModel").invoke(vizModel);
-        textModel.getClass().getMethod("setShowNodeLabels", boolean.class).invoke(textModel, Boolean.TRUE);
         try {
-            textModel.getClass().getMethod("setNodeSizeFactor", float.class).invoke(textModel, Float.valueOf(0.8f));
+            vizClass.getMethod("refreshWorkspace").invoke(viz);
         } catch (NoSuchMethodException ignored) {
-            // This Gephi build names the label-size setter differently.
+            // Older builds only expose the current model.
         }
-
-        Object nodeTable = graphModel.getClass().getMethod("getNodeTable").invoke(graphModel);
-        Object labelColumn = null;
-        for (String columnName : new String[] {"Label", "label"}) {
-            labelColumn = nodeTable.getClass().getMethod("getColumn", String.class).invoke(nodeTable, columnName);
-            if (labelColumn != null) {
+        Object vizModel = vizClass.getMethod("getVizModel").invoke(viz);
+        try {
+            if (Boolean.TRUE.equals(vizModel.getClass().getMethod("isDefaultModel").invoke(vizModel))) {
+                return;
+            }
+        } catch (NoSuchMethodException ignored) {
+            // The model that is current is the one on screen.
+        }
+        Object textModel = vizModel.getClass().getMethod("getTextModel").invoke(vizModel);
+        // No columns: the renderer uses each node's own label, the GEXF text.
+        for (Method method : textModel.getClass().getMethods()) {
+            if ("setTextColumns".equals(method.getName()) && method.getParameterCount() == 2) {
+                Class<?> columnType = method.getParameterTypes()[0].getComponentType();
+                Object none = java.lang.reflect.Array.newInstance(columnType, 0);
+                method.invoke(textModel, none, none);
                 break;
             }
         }
-        if (labelColumn != null) {
-            Class<?> columnClass = Class.forName("org.gephi.graph.api.Column", true, cl);
-            Object columns = java.lang.reflect.Array.newInstance(columnClass, 1);
-            java.lang.reflect.Array.set(columns, 0, labelColumn);
-            for (Method method : textModel.getClass().getMethods()) {
-                if ("setNodeTextColumns".equals(method.getName()) && method.getParameterCount() == 1) {
-                    method.invoke(textModel, columns);
-                    break;
+        textModel.getClass().getMethod("setNodeFont", Font.class)
+            .invoke(textModel, new Font("Arial", Font.BOLD, 32));
+        textModel.getClass().getMethod("setShowNodeLabels", boolean.class).invoke(textModel, Boolean.TRUE);
+        try {
+            Object textManager = vizClass.getMethod("getTextManager").invoke(viz);
+            textManager.getClass().getMethod("setModel", textModel.getClass()).invoke(textManager, textModel);
+        } catch (NoSuchMethodException ignored) {
+            // The text model listener already points at this workspace.
+        }
+    }
+
+    private static Object findModule(Object modules, Class<?> modulesClass, String[] codeNames) throws Exception {
+        Method findModule = modulesClass.getMethod("findCodeNameBase", String.class);
+        for (String codeName : codeNames) {
+            Object module = findModule.invoke(modules, codeName);
+            if (module != null) {
+                return module;
+            }
+        }
+        return null;
+    }
+
+    private static Object moduleWithClass(Object modules, Class<?> modulesClass, String className) throws Exception {
+        for (Method method : modulesClass.getMethods()) {
+            if (method.getParameterCount() != 0) {
+                continue;
+            }
+            if (!"all".equals(method.getName()) && !"getModules".equals(method.getName())) {
+                continue;
+            }
+            Object collection = method.invoke(modules);
+            if (!(collection instanceof Iterable)) {
+                continue;
+            }
+            for (Object module : (Iterable<?>) collection) {
+                Object loader = module.getClass().getMethod("getClassLoader").invoke(module);
+                if (!(loader instanceof ClassLoader)) {
+                    continue;
+                }
+                try {
+                    Class.forName(className, false, (ClassLoader) loader);
+                    return module;
+                } catch (ClassNotFoundException ignored) {
+                    // This module does not contain the visualization controller.
                 }
             }
         }
-        for (Method method : viz.getClass().getMethods()) {
-            String name = method.getName();
-            if (method.getParameterCount() == 0
-                && ("centerOnGraph".equals(name) || "resetCamera".equals(name))) {
-                method.invoke(viz);
-            }
-        }
+        return null;
     }
 
     private static void onEvent(AWTEvent event) {

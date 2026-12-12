@@ -173,6 +173,17 @@ let
         >/dev/null
     printf '%s\n' 'ReportPanel_autoscale=true' \
       > "$prefs/org/gephi/desktop/importer.properties"
+    # Overview hides node labels unless this preference is set before the
+    # workspace view is created. Gephi reads it from the visualization module.
+    for vizpref in \
+      "$prefs/org/gephi/visualization.properties" \
+      "$prefs/org/gephi/visualization/impl.properties"
+    do
+      mkdir -p "$(dirname "$vizpref")"
+      touch "$vizpref"
+      grep -q '^VizConfig.defaultShowNodeLabels=' "$vizpref" \
+        || printf '%s\n' 'VizConfig.defaultShowNodeLabels=true' >> "$vizpref"
+    done
     # Welcome is not modal. Unmap it at the X server so it is gone even when
     # Swing's close button only calls setVisible(false), which Linux ignores.
     # Import report is modal: Return accepts it so the graph still loads.
