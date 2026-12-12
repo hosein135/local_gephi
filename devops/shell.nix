@@ -126,7 +126,7 @@ let
       *.gexf|/*|./*|../*)
         gexf="$arg"
         ;;
-      half-adder|full-adder|mux2)
+      friends)
         gexf="''${GEPHI_IC_ROOT}/database/lite/''${arg}.gexf"
         ;;
       *)
@@ -211,6 +211,11 @@ let
     export LIBGL_ALWAYS_SOFTWARE=true
     export GALLIUM_DRIVER=llvmpipe
     export MESA_LOADER_DRIVER_OVERRIDE=llvmpipe
+    # JOGL asks for a desktop GL profile. A VM GPU often reports a version
+    # too old, and the overview then stays blank.
+    export MESA_GL_VERSION_OVERRIDE=3.3
+    export MESA_GLSL_VERSION_OVERRIDE=330
+    unset GTK_MODULES || true
     if [ -n "''${GEPHI_MESA_DRI:-}" ]; then
       export LIBGL_DRIVERS_PATH="''${GEPHI_MESA_DRI}"
       export LD_LIBRARY_PATH="''${GEPHI_MESA_LIB}''${LD_LIBRARY_PATH:+:}''${LD_LIBRARY_PATH:-}"
@@ -222,6 +227,7 @@ let
     set +e
     "''${GEPHI_BIN}" --nosplash --userdir "$userdir" \
       -J-javaagent:"''${GEPHI_QUIET_JAR}" \
+      -J--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED \
       "$gexf"
     status=$?
     set -e

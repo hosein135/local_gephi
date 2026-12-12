@@ -45,7 +45,7 @@ ISCAS'85 circuits in the Gephi desktop window (pkgs.gephi from Nixpkgs).
 
   ./run.sh                  build the database and open c17 in Gephi
   ./run.sh c880             open that circuit
-  ./run.sh half-adder       open the lite half-adder database
+  ./run.sh friends          open the four-person graph
   ./run.sh --gephi c880     same
   ./run.sh iscas85-catalog  open the eleven circuits grouped by block
   ./run.sh --prep-only      Nix env and the SQLite / GEXF database
@@ -70,7 +70,7 @@ EOF
             shift
             GEPHI_ONLY="${1:-c17}"
             ;;
-        c[0-9]*|iscas85-catalog|half-adder|full-adder|mux2)
+        c[0-9]*|iscas85-catalog|friends)
             GEPHI_ONLY="$1"
             ;;
         *)

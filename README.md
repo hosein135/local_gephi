@@ -20,13 +20,7 @@ The eleven netlists are the gate-level suite released by Franc Brglez and Hideo 
 | c6288 | 16×16 combinational multiplier |
 | c7552 | 32-bit adder and magnitude comparator |
 
-Three more databases are small enough to keep next to the bench files, in `database/lite/`. Each one is a `.bench` file, its own SQLite file, and a GEXF file:
-
-| Database | What it is |
-| --- | --- |
-| half-adder | 1-bit half adder |
-| full-adder | 1-bit full adder |
-| mux2 | 2-to-1 multiplexer |
+One more database is small enough to keep beside the bench files: `database/lite/friends`. It is four people, Ada, Grace, Alan, and Edsger, each linked to the next. Open it with `bash run.sh friends`.
 
 ## Requirements
 
