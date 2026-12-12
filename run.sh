@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# ISCAS'85 netlists in SQLite, drawn in the browser and in Gephi (pkgs.gephi).
+# ISCAS'85 netlists in SQLite and GEXF, opened in the Gephi desktop window.
 #
-#   ./run.sh                 # build the database, page on :3020, Gephi if a display exists
+#   ./run.sh                 # build the database and open c17 in Gephi
+#   ./run.sh c880            # open that circuit
 #   ./run.sh --prep-only     # Nix env and the database only
-#   ./run.sh --gephi c432    # open that circuit's GEXF in Gephi
+#   ./run.sh --vnc           # force Nix TigerVNC + noVNC (see ../mmi_cad_dev)
 #   ./run.sh --force-setup   # rebuild the cached Nix env
 set -euo pipefail
 
@@ -35,22 +36,26 @@ FORCE_SETUP=false
 PREP_ONLY=false
 DO_LAUNCH=false
 GEPHI_ONLY=""
-SERVER_PID=""
-GEPHI_PID=""
-PORT="${PORT:-3020}"
-CLEANING_UP=false
-INTERRUPTED=false
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --help|-h)
             cat <<'EOF'
-ISCAS'85 circuit explorer — Gephi from Nixpkgs plus a local netlist page.
+ISCAS'85 circuits in the Gephi desktop window (pkgs.gephi from Nixpkgs).
 
-  ./run.sh                 database, page on :3020, Gephi when a display exists
-  ./run.sh --prep-only     Nix env and the SQLite / GEXF database
-  ./run.sh --gephi c432    open that circuit in Gephi
-  ./run.sh --force-setup   rebuild the cached Nix env
+  ./run.sh                  build the database and open c17 in Gephi
+  ./run.sh c880             open that circuit
+  ./run.sh --gephi c880     same
+  ./run.sh iscas85-catalog  open the eleven circuits grouped by block
+  ./run.sh --prep-only      Nix env and the SQLite / GEXF database
+  ./run.sh --vnc            force the Nix X server (TigerVNC + noVNC)
+  ./run.sh --host-x         require the desktop DISPLAY
+  ./run.sh --force-setup    rebuild the cached Nix env
+
+A working X server is used when DISPLAY already connects. Otherwise Nix
+starts Xvnc on :98 and prints http://127.0.0.1:6081/vnc.html — the same
+display path as ../mmi_cad_dev. GEPHI_USE_XVNC=1 and GEPHI_USE_HOST_X=1
+match --vnc and --host-x. GEPHI_OPEN_BROWSER=0 skips opening that URL.
 
 Packages come from devops/.tack (nixpkgs 25.05): pkgs.gephi and python3.
 EOF
@@ -58,9 +63,14 @@ EOF
         --__launch)    DO_LAUNCH=true ;;
         --force-setup) FORCE_SETUP=true ;;
         --prep-only)   PREP_ONLY=true ;;
+        --vnc)         export GEPHI_USE_XVNC=1 ;;
+        --host-x)      export GEPHI_USE_HOST_X=1 ;;
         --gephi)
             shift
             GEPHI_ONLY="${1:-c17}"
+            ;;
+        c[0-9]*|iscas85-catalog)
+            GEPHI_ONLY="$1"
             ;;
         *)
             warn "Unknown argument: $1" ;;
@@ -116,91 +126,26 @@ enter_shell() {
     local extra=()
     [ "${FORCE_SETUP}" = true ] && extra+=(--force-setup)
     [ "${PREP_ONLY}" = true ] && extra+=(--prep-only)
+    [ "${GEPHI_USE_XVNC:-0}" = 1 ] && extra+=(--vnc)
+    [ "${GEPHI_USE_HOST_X:-0}" = 1 ] && extra+=(--host-x)
     if [ -n "${GEPHI_ONLY}" ]; then
         extra+=(--gephi "${GEPHI_ONLY}")
     fi
-    step "Opening the Nix shell (pkgs.gephi, python3) ..."
+    step "Opening the Nix shell (pkgs.gephi, python3, Xvnc) ..."
     exec nix develop "${FLAKE_DIR}" --accept-flake-config --command \
         bash "${SCRIPT_DIR}/run.sh" --__launch "${extra[@]}"
-}
-
-stop_pid() {
-    local pid="$1"
-    [ -n "${pid}" ] && kill -0 "${pid}" 2>/dev/null || return 0
-    kill -TERM "${pid}" 2>/dev/null || true
-    sleep 0.3
-    kill -KILL "${pid}" 2>/dev/null || true
-}
-
-shutdown_stack() {
-    local code=$?
-    if [ "${CLEANING_UP}" = true ]; then
-        return 0
-    fi
-    CLEANING_UP=true
-    trap - INT TERM EXIT
-    stop_pid "${SERVER_PID}"
-    stop_pid "${GEPHI_PID}"
-    info "Stopped."
-    if [ "${INTERRUPTED}" = true ]; then
-        exit 0
-    fi
-    exit "${code}"
-}
-
-on_signal() {
-    INTERRUPTED=true
-    shutdown_stack
-}
-
-launch_gephi() {
-    local name="$1"
-    local gexf="${GEPHI_IC_GEXF:-${SCRIPT_DIR}/database/gexf}/${name}.gexf"
-    if [ ! -f "${gexf}" ]; then
-        error "Missing ${gexf}"
-        return 1
-    fi
-    if ! command -v gephi >/dev/null 2>&1; then
-        error "gephi is not on PATH. Run ./run.sh so the Nix shell provides pkgs.gephi."
-        return 1
-    fi
-    if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
-        warn "No graphical session. The graph is ready for Gephi:"
-        warn "  gephi ${gexf}"
-        return 0
-    fi
-    step "Opening ${name} in Gephi ..."
-    gephi "${gexf}" >/dev/null 2>&1 &
-    GEPHI_PID=$!
 }
 
 enter_shell
 
 export GEPHI_IC_ROOT="${SCRIPT_DIR}"
-export GEPHI_IC_PORT="${PORT}"
 step "Building the ISCAS'85 SQLite database and GEXF files ..."
 gephi-ic-load
 
-if [ -n "${GEPHI_ONLY}" ]; then
-    launch_gephi "${GEPHI_ONLY}"
-    wait "${GEPHI_PID:-}" 2>/dev/null || true
-    exit 0
-fi
-
-if [ "${PREP_ONLY}" = true ]; then
+if [ "${PREP_ONLY}" = true ] && [ -z "${GEPHI_ONLY}" ]; then
     info "Database: ${GEPHI_IC_DB}"
     info "GEXF:     ${GEPHI_IC_GEXF}"
     exit 0
 fi
 
-trap on_signal INT TERM
-trap shutdown_stack EXIT
-
-step "Page on http://127.0.0.1:${PORT}/"
-gephi-ic-serve &
-SERVER_PID=$!
-sleep 0.4
-launch_gephi "c17" || true
-info "Circuits: http://127.0.0.1:${PORT}/"
-info "Gephi file: ${GEPHI_IC_GEXF}/c17.gexf"
-wait "${SERVER_PID}"
+exec gephi-ic-open "${GEPHI_ONLY:-c17}"

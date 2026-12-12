@@ -1,25 +1,45 @@
 # Dev shell. Gephi is pkgs.gephi. Python is the Nix interpreter, not the OS one.
+# The X server path (host DISPLAY, else TigerVNC + noVNC) follows ../mmi_cad_dev.
 {
   pkgs,
 }:
 let
   pythonBin = "${pkgs.python3}/bin/python3";
 
+  xkbExport =
+    if pkgs.stdenv.isLinux then
+      ''
+        export GEPHI_XKB_ROOT="${pkgs.xkeyboard_config}/share/X11/xkb"
+      ''
+    else
+      "";
+
+  linuxGui = if pkgs.stdenv.isLinux then [
+    pkgs.tigervnc
+    pkgs.novnc
+    pkgs.python3Packages.websockify
+    pkgs.xorg.xauth
+    pkgs.xorg.xset
+    pkgs.xorg.xsetroot
+    pkgs.xorg.xkbcomp
+    pkgs.openbox
+  ] else [ ];
+
   resolveRoot = ''
     resolve_gephi_ic_root() {
-      if [ -n "''${GEPHI_IC_ROOT:-}" ] && [ -f "''${GEPHI_IC_ROOT}/backend/server.py" ]; then
+      if [ -n "''${GEPHI_IC_ROOT:-}" ] && [ -f "''${GEPHI_IC_ROOT}/backend/iscas.py" ]; then
         printf '%s\n' "''${GEPHI_IC_ROOT}"
         return 0
       fi
       local dir="''${PWD}"
       while [ -n "$dir" ] && [ "$dir" != "/" ]; do
-        if [ -f "$dir/backend/server.py" ] && [ -d "$dir/database/iscas85" ]; then
+        if [ -f "$dir/backend/iscas.py" ] && [ -d "$dir/database/iscas85" ]; then
           printf '%s\n' "$dir"
           return 0
         fi
         dir="$(dirname "$dir")"
       done
-      echo "gephi-ic: could not find backend/server.py" >&2
+      echo "gephi-ic: could not find backend/iscas.py" >&2
       echo "Set GEPHI_IC_ROOT to the repo root or run from the project tree." >&2
       return 1
     }
@@ -38,9 +58,8 @@ let
     export GEPHI_IC_PYTHON="${pythonBin}"
     export GEPHI_IC_DB="''${GEPHI_IC_DB:-''${GEPHI_IC_ROOT}/database/iscas85.sqlite}"
     export GEPHI_IC_GEXF="''${GEPHI_IC_GEXF:-''${GEPHI_IC_ROOT}/database/gexf}"
-    export GEPHI_IC_HOST="''${GEPHI_IC_HOST:-127.0.0.1}"
-    export GEPHI_IC_PORT="''${GEPHI_IC_PORT:-3020}"
     export SSL_CERT_FILE="${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
+    ${xkbExport}
     export PATH="${pkgs.python3}/bin:${pkgs.gephi}/bin:${pkgs.curl}/bin:$PATH"
   '';
 
@@ -50,10 +69,54 @@ let
     exec "${pythonBin}" "''${GEPHI_IC_ROOT}/backend/iscas.py"
   '';
 
-  serve = pkgs.writeShellScriptBin "gephi-ic-serve" ''
+  openGraph = pkgs.writeShellScriptBin "gephi-ic-open" ''
     set -euo pipefail
     ${exportAppEnv}
-    exec "${pythonBin}" "''${GEPHI_IC_ROOT}/backend/server.py"
+    display="''${GEPHI_IC_ROOT}/devops/x11/start-display.sh"
+    if [ ! -f "$display" ]; then
+      echo "gephi-ic: missing $display" >&2
+      exit 1
+    fi
+    if grep -q $'\r' "$display" 2>/dev/null; then
+      tmp="''${display}.lf.$$"
+      tr -d '\r' < "$display" > "$tmp" && mv -f "$tmp" "$display"
+    fi
+    # shellcheck source=x11/start-display.sh
+    . "$display"
+    arg="''${1:-c17}"
+    case "$arg" in
+      *.gexf|/*|./*|../*)
+        gexf="$arg"
+        ;;
+      *)
+        gexf="''${GEPHI_IC_GEXF}/''${arg}.gexf"
+        ;;
+    esac
+    if [ ! -f "$gexf" ]; then
+      echo "gephi-ic: missing $gexf" >&2
+      echo "gephi-ic: run gephi-ic-load first." >&2
+      exit 1
+    fi
+    if ! command -v gephi >/dev/null 2>&1; then
+      echo "gephi-ic: gephi is not on PATH." >&2
+      exit 1
+    fi
+    trap gephi_x_cleanup EXIT
+    trap 'gephi_x_cleanup; exit 130' INT
+    trap 'gephi_x_cleanup; exit 143' TERM
+    trap 'gephi_x_cleanup; exit 143' HUP
+    gephi_start_display
+    if [ -n "''${GEPHI_NOVNC_URL:-}" ]; then
+      info "Gephi window: ''${GEPHI_NOVNC_URL}"
+    else
+      info "Gephi window on DISPLAY=''${DISPLAY}"
+    fi
+    info "Opening $gexf"
+    set +e
+    gephi "$gexf"
+    status=$?
+    set -e
+    exit "$status"
   '';
 
   shell = pkgs.mkShell {
@@ -61,16 +124,17 @@ let
       pkgs.python3
       pkgs.gephi
       load
-      serve
+      openGraph
       pkgs.cacert
       pkgs.curl
       pkgs.git
       pkgs.coreutils
       pkgs.gawk
       pkgs.gnused
+      pkgs.gnugrep
       pkgs.which
       pkgs.procps
-    ];
+    ] ++ linuxGui;
 
     shellHook = ''
       ${exportAppEnv}
@@ -80,15 +144,15 @@ let
       echo "  Repo root: $GEPHI_IC_ROOT"
       echo "  Database: $GEPHI_IC_DB"
       echo "  gephi-ic-load — build the SQLite database and GEXF files"
-      echo "  gephi-ic-serve — circuit page on :3020"
-      echo "  gephi database/gexf/c17.gexf — open a netlist in Gephi"
+      echo "  gephi-ic-open c17 — open a netlist in the Gephi window"
+      echo "  Display: desktop X when DISPLAY works, otherwise Nix Xvnc + noVNC"
     '';
   };
 in
 {
   inherit
     load
-    serve
+    openGraph
     shell
     ;
 }

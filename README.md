@@ -1,6 +1,6 @@
 # ISCAS'85 circuit explorer
 
-A local page over the public [ISCAS'85](https://www.pld.ttu.ee/~maksim/benchmarks/iscas85/bench/) combinational benchmarks, plus the same graphs in [Gephi](https://gephi.org). The layout follows `../neo4j`: a Nix flake pinned with tack, a database built from a published dataset, and a page that draws the graph.
+The public [ISCAS'85](https://www.pld.ttu.ee/~maksim/benchmarks/iscas85/bench/) combinational benchmarks, opened in the [Gephi](https://gephi.org) desktop window. The layout follows `../neo4j`: a Nix flake pinned with tack, and a database built from a published dataset. Gephi shows the graph.
 
 Gephi is **`pkgs.gephi`** from NixOS 25.05 (Gephi 0.10.1). There is no Postgres and no Neo4j service. The database is SQLite. Each circuit is also written as GEXF, which Gephi opens directly.
 
@@ -24,7 +24,7 @@ The eleven netlists are the gate-level suite released by Franc Brglez and Hideo 
 
 Linux, macOS, or WSL. `./run.sh` installs Nix 2.28.5 when `nix` is missing, and reuses a Nix that is already installed. The first build of `pkgs.gephi` compiles Gephi and its Maven dependencies, so it needs several gigabytes free and a while on a cold cache.
 
-Gephi is a desktop program. It starts when `DISPLAY` or `WAYLAND_DISPLAY` is set. Without a graphical session the GEXF files are still written and the page still runs.
+Gephi is the desktop program from Nix. `gephi path/to/file.gexf` opens that file in the GUI. When `DISPLAY` already connects to an X server, the window appears on that desktop. Otherwise `./run.sh` starts a Nix TigerVNC X server and noVNC, the same display path as `../mmi_cad_dev`, and prints `http://127.0.0.1:6081/vnc.html?autoconnect=1&reconnect=1&resize=remote`. On macOS, start XQuartz so `DISPLAY` is set.
 
 ## Quick start
 
@@ -33,11 +33,15 @@ cd /path/to/gephi
 bash run.sh
 ```
 
-Open **http://127.0.0.1:3020/**. The left table is the eleven circuits. The drawing is the selected netlist, inputs on the left and gates ranked by logic level. **Open in Gephi** loads that circuit's `.gexf`. **Open catalog** loads the eleven circuits grouped by the block they implement.
+That builds the SQLite database and the GEXF files, then opens `c17` in Gephi.
 
 ```bash
+bash run.sh c880             # open the 8-bit ALU
+bash run.sh --gephi c880     # same
+bash run.sh iscas85-catalog  # eleven circuits grouped by block
 bash run.sh --prep-only      # Nix env, SQLite, and GEXF only
-bash run.sh --gephi c880     # open the 8-bit ALU in Gephi
+bash run.sh --vnc            # force TigerVNC + noVNC
+bash run.sh --host-x         # require DISPLAY
 bash run.sh --force-setup    # refresh the cached Nix env
 ```
 
@@ -46,8 +50,7 @@ bash run.sh --force-setup    # refresh the cached Nix env
 ```bash
 nix develop devops --accept-flake-config
 gephi-ic-load
-gephi database/gexf/c17.gexf
-gephi-ic-serve
+gephi-ic-open c17
 ```
 
-Do not use the operating system's `python`. Use `gephi-ic-load` and `gephi-ic-serve` from the Nix shell.
+`gephi-ic-open` starts the display, then runs `gephi` on that circuit's `.gexf`. Do not use the operating system's `python`. Use `gephi-ic-load` and `gephi-ic-open` from the Nix shell.

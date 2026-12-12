@@ -1,6 +1,6 @@
-# ISCAS'85 circuit explorer. Gephi comes from pkgs.gephi (NixOS 25.05).
+# ISCAS'85 circuits in the Gephi desktop window. Gephi comes from pkgs.gephi (NixOS 25.05).
 {
-  description = "Gephi explorer for the ISCAS'85 integrated-circuit benchmarks";
+  description = "Gephi desktop for the ISCAS'85 integrated-circuit benchmarks";
 
   # Package versions are pinned in ./.tack (tack). This flake has no inputs of
   # its own, so `nix flake update` cannot move nixpkgs.
@@ -38,8 +38,8 @@
           app = import ./shell.nix { inherit pkgs; };
         in
         {
-          inherit (app) load serve;
-          default = app.serve;
+          inherit (app) load openGraph;
+          default = app.openGraph;
           gephi = pkgs.gephi;
         }
       );

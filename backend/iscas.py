@@ -287,52 +287,6 @@ def build() -> list[dict]:
     return summaries
 
 
-def connect() -> sqlite3.Connection:
-    if not DB_PATH.exists():
-        build()
-    return sqlite3.connect(DB_PATH)
-
-
-def list_circuits() -> list[dict]:
-    connection = connect()
-    connection.row_factory = sqlite3.Row
-    rows = connection.execute(
-        """
-        SELECT name, role, function, source, n_inputs, n_outputs, n_gates, n_wires
-        FROM circuits
-        ORDER BY n_gates, name
-        """
-    ).fetchall()
-    connection.close()
-    return [dict(row) for row in rows]
-
-
-def graph(name: str) -> dict | None:
-    if not re.fullmatch(r"c[0-9]+|iscas85-catalog", name):
-        return None
-    connection = connect()
-    connection.row_factory = sqlite3.Row
-    circuit = connection.execute("SELECT * FROM circuits WHERE name = ?", (name,)).fetchone()
-    if circuit is None:
-        connection.close()
-        return None
-    nodes = connection.execute(
-        "SELECT name, kind, gate, rank FROM nodes WHERE circuit = ? ORDER BY rank, name",
-        (name,),
-    ).fetchall()
-    wires = connection.execute(
-        "SELECT src, dst FROM wires WHERE circuit = ?",
-        (name,),
-    ).fetchall()
-    connection.close()
-    return {
-        "circuit": dict(circuit),
-        "gexf": str(GEXF_DIR / f"{name}.gexf"),
-        "nodes": [dict(row) for row in nodes],
-        "links": [{"source": row["src"], "target": row["dst"]} for row in wires],
-    }
-
-
 def main() -> None:
     summaries = build()
     c17 = next(item for item in summaries if item["name"] == "c17")
@@ -342,6 +296,7 @@ def main() -> None:
     print(f"Loaded {len(summaries)} ISCAS'85 circuits, {total_gates} gates")
     print(f"SQLite: {DB_PATH}")
     print(f"GEXF:   {GEXF_DIR}")
+    print("Open a circuit with: gephi-ic-open c17")
     for item in summaries:
         print(
             f"  {item['name']:6}  {item['n_inputs']:4} in  {item['n_outputs']:4} out  "
