@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ISCAS'85 netlists in SQLite and GEXF, opened in the Gephi desktop window.
 #
-#   ./run.sh                 # build the database and open c17 in Gephi
+#   ./run.sh                 # build the database and open c880 in Gephi
 #   ./run.sh c880            # open that circuit
 #   ./run.sh --prep-only     # Nix env and the database only
 #   ./run.sh --vnc           # force Nix TigerVNC + noVNC (see ../mmi_cad_dev)
@@ -43,10 +43,9 @@ while [ "$#" -gt 0 ]; do
             cat <<'EOF'
 ISCAS'85 circuits in the Gephi desktop window (pkgs.gephi from Nixpkgs).
 
-  ./run.sh                  build the database and open c17 in Gephi
-  ./run.sh c880             open that circuit
-  ./run.sh friends          open the four-person graph
-  ./run.sh --gephi c880     same
+  ./run.sh                  build the database and open c880 in Gephi
+  ./run.sh c432             open that circuit instead
+  ./run.sh --gephi c432     same
   ./run.sh iscas85-catalog  open the eleven circuits grouped by block
   ./run.sh --prep-only      Nix env and the SQLite / GEXF database
   ./run.sh --vnc            force the Nix X server (TigerVNC + noVNC)
@@ -68,9 +67,9 @@ EOF
         --host-x)      export GEPHI_USE_HOST_X=1 ;;
         --gephi)
             shift
-            GEPHI_ONLY="${1:-c17}"
+            GEPHI_ONLY="${1:-c880}"
             ;;
-        c[0-9]*|iscas85-catalog|friends)
+        c[0-9]*|iscas85-catalog)
             GEPHI_ONLY="$1"
             ;;
         *)
@@ -149,4 +148,4 @@ if [ "${PREP_ONLY}" = true ] && [ -z "${GEPHI_ONLY}" ]; then
     exit 0
 fi
 
-exec gephi-ic-open "${GEPHI_ONLY:-c17}"
+exec gephi-ic-open "${GEPHI_ONLY:-c880}"

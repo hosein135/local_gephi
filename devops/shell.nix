@@ -121,13 +121,10 @@ let
     fi
     # shellcheck source=x11/start-display.sh
     . "$display"
-    arg="''${1:-c17}"
+    arg="''${1:-c880}"
     case "$arg" in
       *.gexf|/*|./*|../*)
         gexf="$arg"
-        ;;
-      friends)
-        gexf="''${GEPHI_IC_ROOT}/database/lite/''${arg}.gexf"
         ;;
       *)
         gexf="''${GEPHI_IC_GEXF}/''${arg}.gexf"
@@ -259,7 +256,7 @@ let
       echo "  Repo root: $GEPHI_IC_ROOT"
       echo "  Database: $GEPHI_IC_DB"
       echo "  gephi-ic-load — build the SQLite database and GEXF files"
-      echo "  gephi-ic-open c17 — open a netlist in the Gephi window"
+      echo "  gephi-ic-open c880 — open a netlist in the Gephi window"
       echo "  Display: desktop X when DISPLAY works, otherwise Nix Xvnc + noVNC"
     '';
   };

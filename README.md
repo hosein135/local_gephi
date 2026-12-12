@@ -20,7 +20,7 @@ The eleven netlists are the gate-level suite released by Franc Brglez and Hideo 
 | c6288 | 16×16 combinational multiplier |
 | c7552 | 32-bit adder and magnitude comparator |
 
-One more database is small enough to keep beside the bench files: `database/lite/friends`. It is four people, Ada, Grace, Alan, and Edsger, each linked to the next. Open it with `bash run.sh friends`.
+`bash run.sh` opens `c880`, the 8-bit ALU. Another circuit is opened by writing its name after `run.sh`, for example `bash run.sh c432`.
 
 ## Requirements
 
@@ -35,7 +35,7 @@ cd /path/to/gephi
 bash run.sh
 ```
 
-That builds the SQLite database and the GEXF files, then opens `c17` in Gephi.
+That builds the SQLite database and the GEXF files, then opens `c880` in Gephi.
 
 ```bash
 bash run.sh c880             # open the 8-bit ALU
@@ -52,7 +52,7 @@ bash run.sh --force-setup    # refresh the cached Nix env
 ```bash
 nix develop devops --accept-flake-config
 gephi-ic-load
-gephi-ic-open c17
+gephi-ic-open c880
 ```
 
 `gephi-ic-open` starts the display, then runs `gephi` on that circuit's `.gexf`. Do not use the operating system's `python`. Use `gephi-ic-load` and `gephi-ic-open` from the Nix shell.

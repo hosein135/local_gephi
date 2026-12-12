@@ -18,15 +18,11 @@ from pathlib import Path
 
 ROOT = Path(os.environ.get("GEPHI_IC_ROOT", Path(__file__).resolve().parents[1]))
 BENCH_DIR = ROOT / "database" / "iscas85"
-LITE_DIR = ROOT / "database" / "lite"
 DB_PATH = Path(os.environ.get("GEPHI_IC_DB", ROOT / "database" / "iscas85.sqlite"))
 GEXF_DIR = Path(os.environ.get("GEPHI_IC_GEXF", ROOT / "database" / "gexf"))
 
 REPO = "https://github.com/hosein135/local_gephi"
 SOURCE = REPO
-
-# One tiny non-electronic graph. Positions are graph units, centered on the
-# origin, with a large node size so the overview is not a blank canvas.
 
 SCHEMA = """
 CREATE TABLE circuits (
@@ -323,55 +319,8 @@ def build() -> list[dict]:
     return summaries
 
 
-def build_friends() -> dict:
-    """Four people in a square. One SQLite file and one GEXF file."""
-    name = "friends"
-    nodes = [
-        {"name": "Ada", "kind": "person", "gate": "", "rank": 0, "x": -120.0, "y": 80.0, "size": 16.0, "color": (29, 78, 137)},
-        {"name": "Grace", "kind": "person", "gate": "", "rank": 0, "x": 120.0, "y": 80.0, "size": 16.0, "color": (184, 67, 47)},
-        {"name": "Alan", "kind": "person", "gate": "", "rank": 0, "x": 120.0, "y": -80.0, "size": 16.0, "color": (15, 118, 110)},
-        {"name": "Edsger", "kind": "person", "gate": "", "rank": 0, "x": -120.0, "y": -80.0, "size": 16.0, "color": (120, 53, 15)},
-    ]
-    wires = [("Ada", "Grace"), ("Grace", "Alan"), ("Alan", "Edsger"), ("Edsger", "Ada")]
-    LITE_DIR.mkdir(parents=True, exist_ok=True)
-    for stale in LITE_DIR.glob("*"):
-        if stale.stem != name and stale.suffix in {".bench", ".sqlite", ".gexf"}:
-            stale.unlink()
-    db_path = LITE_DIR / f"{name}.sqlite"
-    if db_path.exists():
-        db_path.unlink()
-    connection = sqlite3.connect(db_path)
-    connection.executescript(SCHEMA)
-    connection.execute(
-        """
-        INSERT INTO circuits (name, role, function, source, n_inputs, n_outputs, n_gates, n_wires)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (name, "People", "four people who know their neighbors", REPO, 0, 0, 4, len(wires)),
-    )
-    connection.executemany(
-        "INSERT INTO nodes (circuit, name, kind, gate, rank) VALUES (?, ?, ?, ?, ?)",
-        [(name, node["name"], node["kind"], node["gate"], node["rank"]) for node in nodes],
-    )
-    connection.executemany(
-        "INSERT INTO wires (circuit, src, dst) VALUES (?, ?, ?)",
-        [(name, src, dst) for src, dst in wires],
-    )
-    connection.commit()
-    connection.close()
-    write_gexf(
-        LITE_DIR / f"{name}.gexf",
-        name,
-        f"Four people. Source: {REPO}",
-        nodes,
-        wires,
-    )
-    return {"name": name, "n_nodes": len(nodes), "n_wires": len(wires)}
-
-
 def main() -> None:
     summaries = build()
-    friends = build_friends()
     c17 = next(item for item in summaries if item["name"] == "c17")
     if c17["n_gates"] != 6 or c17["n_inputs"] != 5 or c17["n_outputs"] != 2:
         raise SystemExit(f"c17 did not parse as the published 5/2/6 netlist: {c17}")
@@ -379,8 +328,7 @@ def main() -> None:
     print(f"Loaded {len(summaries)} ISCAS'85 circuits, {total_gates} gates")
     print(f"SQLite: {DB_PATH}")
     print(f"GEXF:   {GEXF_DIR}")
-    print(f"Lite:   {LITE_DIR / friends['name']}.sqlite  ({friends['n_nodes']} people)")
-    print("Open a circuit with: gephi-ic-open c17")
+    print("Open a circuit with: gephi-ic-open c880")
     for item in summaries:
         print(
             f"  {item['name']:6}  {item['n_inputs']:4} in  {item['n_outputs']:4} out  "
