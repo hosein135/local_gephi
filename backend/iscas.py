@@ -140,6 +140,22 @@ def circuit_rows(name: str, role: str, function: str, parsed: dict) -> tuple[dic
     return summary, nodes, wires
 
 
+def node_layout(nodes: list[dict]) -> dict[str, tuple[float, float, float]]:
+    """Place inputs at the left and gates in columns by logic level."""
+    columns: dict[int, list[dict]] = {}
+    for node in nodes:
+        columns.setdefault(int(node["rank"]), []).append(node)
+    placed: dict[str, tuple[float, float, float]] = {}
+    for rank, column in columns.items():
+        column.sort(key=lambda item: item["name"])
+        for index, node in enumerate(column):
+            x = float(rank) * 80.0
+            y = (index - (len(column) - 1) / 2.0) * 28.0
+            size = 14.0 if node["kind"] in {"input", "output"} else 8.0
+            placed[node["name"]] = (x, y, size)
+    return placed
+
+
 def write_gexf(path: Path, title: str, description: str, nodes: list[dict], wires: list[tuple[str, str]]) -> None:
     # pkgs.gephi 0.10.1 logs "GEXF version 1.2 (deprecated)" and writes 1.3 itself.
     colors = {
@@ -147,6 +163,7 @@ def write_gexf(path: Path, title: str, description: str, nodes: list[dict], wire
         "gate": (184, 67, 47),
         "output": (15, 118, 110),
     }
+    layout = node_layout(nodes)
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         (
@@ -180,6 +197,9 @@ def write_gexf(path: Path, title: str, description: str, nodes: list[dict], wire
         lines.append(f'          <attvalue for="1" value="{xml.escape(node["gate"])}"/>')
         lines.append(f'          <attvalue for="2" value="{int(node["rank"])}"/>')
         lines.append("        </attvalues>")
+        x, y, size = layout[node["name"]]
+        lines.append(f'        <viz:position x="{x:.1f}" y="{y:.1f}" z="0.0"/>')
+        lines.append(f'        <viz:size value="{size:.1f}"/>')
         lines.append(f'        <viz:color r="{red}" g="{green}" b="{blue}"/>')
         lines.append("      </node>")
     lines.append("    </nodes>")

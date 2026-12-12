@@ -24,7 +24,7 @@ The eleven netlists are the gate-level suite released by Franc Brglez and Hideo 
 
 Linux, macOS, or WSL. `./run.sh` installs Nix 2.28.5 when `nix` is missing, and reuses a Nix that is already installed. The first build of `pkgs.gephi` compiles Gephi and its Maven dependencies, so it needs several gigabytes free and a while on a cold cache.
 
-Gephi is the desktop program from Nix. `gephi path/to/file.gexf` opens that file in the GUI. When `DISPLAY` already connects to an X server, the window appears on that desktop. Otherwise `./run.sh` starts a Nix TigerVNC X server and noVNC, the same display path as `../mmi_cad_dev`, and prints `http://127.0.0.1:6081/vnc.html?autoconnect=1&reconnect=1&resize=remote`. On macOS, start XQuartz so `DISPLAY` is set.
+Gephi is the desktop program from Nix. `./run.sh` opens a circuit with gates laid out by logic level. The welcome screen and the new-release notice stay closed, and the import confirmation is accepted without a click. The overview draws with a software OpenGL driver, so the graph appears on a virtual machine whose hardware GL never finishes initializing. When `DISPLAY` already connects to an X server, the window appears on that desktop. Otherwise `./run.sh` starts a Nix TigerVNC X server and noVNC, the same display path as `../mmi_cad_dev`, and prints `http://127.0.0.1:6081/vnc.html?autoconnect=1&reconnect=1&resize=remote`. On macOS, start XQuartz so `DISPLAY` is set.
 
 ## Quick start
 

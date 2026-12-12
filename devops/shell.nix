@@ -23,7 +23,37 @@ let
     pkgs.xorg.xsetroot
     pkgs.xorg.xkbcomp
     pkgs.openbox
+    pkgs.libglvnd
+    pkgs.mesa
   ] else [ ];
+
+  quietManifest = pkgs.writeText "gephi-ic-quiet.mf" ''
+    Premain-Class: gephiic.QuietDialogs
+  '';
+
+  # Gephi 0.10.1 has no flag to skip the import confirmation. This agent accepts
+  # it off-screen, and also closes the welcome and new-release dialogs if the
+  # preference files below are ignored.
+  quietJar = pkgs.stdenv.mkDerivation {
+    pname = "gephi-ic-quiet";
+    version = "1";
+    src = ./quiet;
+    nativeBuildInputs = [ pkgs.jdk11 ];
+    dontConfigure = true;
+    buildPhase = ''
+      runHook preBuild
+      mkdir -p classes
+      javac --release 11 -d classes gephiic/QuietDialogs.java
+      jar cfm quiet.jar ${quietManifest} -C classes .
+      runHook postBuild
+    '';
+    installPhase = ''
+      runHook preInstall
+      mkdir -p $out/share
+      cp quiet.jar $out/share/quiet.jar
+      runHook postInstall
+    '';
+  };
 
   resolveRoot = ''
     resolve_gephi_ic_root() {
@@ -59,7 +89,13 @@ let
     export GEPHI_IC_DB="''${GEPHI_IC_DB:-''${GEPHI_IC_ROOT}/database/iscas85.sqlite}"
     export GEPHI_IC_GEXF="''${GEPHI_IC_GEXF:-''${GEPHI_IC_ROOT}/database/gexf}"
     export GEPHI_BIN="${pkgs.gephi}/bin/gephi"
+    export GEPHI_QUIET_JAR="${quietJar}/share/quiet.jar"
     export SSL_CERT_FILE="${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
+    ${pkgs.lib.optionalString pkgs.stdenv.isLinux ''
+      export GEPHI_MESA_LIB="${pkgs.libglvnd}/lib:${pkgs.mesa}/lib"
+      export GEPHI_MESA_DRI="${pkgs.mesa}/lib/dri"
+      export GEPHI_EGL_VENDOR="${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json"
+    ''}
     ${xkbExport}
     export PATH="${pkgs.python3}/bin:${pkgs.gephi}/bin:${pkgs.curl}/bin:$PATH"
   '';
@@ -113,9 +149,33 @@ let
     else
       info "Gephi window on DISPLAY=''${DISPLAY}"
     fi
+    userdir="''${GEPHI_IC_ROOT}/.gephi-user"
+    mkdir -p \
+      "$userdir/config/Preferences/org/gephi/branding" \
+      "$userdir/config/Preferences/org/gephi/desktop"
+    printf '%s\n' 'check_latest_version=false' \
+      > "$userdir/config/Preferences/org/gephi/branding/desktop.properties"
+    printf '%s\n' 'WelcomeScreen_Open_Startup=false' \
+      > "$userdir/config/Preferences/org/gephi/desktop/welcome.properties"
+    printf '%s\n' 'ReportPanel_autoscale=true' \
+      > "$userdir/config/Preferences/org/gephi/desktop/importer.properties"
+    # pkgs.gephi links JOGL against Nix Mesa. A VM GPU leaves the overview
+    # on "Initializing...". llvmpipe is the software driver from that Mesa.
+    export LIBGL_ALWAYS_SOFTWARE=true
+    export GALLIUM_DRIVER=llvmpipe
+    export MESA_LOADER_DRIVER_OVERRIDE=llvmpipe
+    if [ -n "''${GEPHI_MESA_DRI:-}" ]; then
+      export LIBGL_DRIVERS_PATH="''${GEPHI_MESA_DRI}"
+      export LD_LIBRARY_PATH="''${GEPHI_MESA_LIB}''${LD_LIBRARY_PATH:+:}''${LD_LIBRARY_PATH:-}"
+    fi
+    if [ -n "''${GEPHI_EGL_VENDOR:-}" ]; then
+      export __EGL_VENDOR_LIBRARY_FILENAMES="''${GEPHI_EGL_VENDOR}"
+    fi
     info "Opening $gexf"
     set +e
-    "''${GEPHI_BIN}" "$gexf"
+    "''${GEPHI_BIN}" --nosplash --userdir "$userdir" \
+      -J-javaagent:"''${GEPHI_QUIET_JAR}" \
+      "$gexf"
     status=$?
     set -e
     exit "$status"
