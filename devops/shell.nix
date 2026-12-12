@@ -58,6 +58,7 @@ let
     export GEPHI_IC_PYTHON="${pythonBin}"
     export GEPHI_IC_DB="''${GEPHI_IC_DB:-''${GEPHI_IC_ROOT}/database/iscas85.sqlite}"
     export GEPHI_IC_GEXF="''${GEPHI_IC_GEXF:-''${GEPHI_IC_ROOT}/database/gexf}"
+    export GEPHI_BIN="${pkgs.gephi}/bin/gephi"
     export SSL_CERT_FILE="${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
     ${xkbExport}
     export PATH="${pkgs.python3}/bin:${pkgs.gephi}/bin:${pkgs.curl}/bin:$PATH"
@@ -97,8 +98,9 @@ let
       echo "gephi-ic: run gephi-ic-load first." >&2
       exit 1
     fi
-    if ! command -v gephi >/dev/null 2>&1; then
-      echo "gephi-ic: gephi is not on PATH." >&2
+    if [ ! -x "''${GEPHI_BIN:-}" ]; then
+      echo "gephi-ic: Nix Gephi is missing at ''${GEPHI_BIN:-unset}." >&2
+      echo "gephi-ic: run ./run.sh so pkgs.gephi provides it." >&2
       exit 1
     fi
     trap gephi_x_cleanup EXIT
@@ -113,7 +115,7 @@ let
     fi
     info "Opening $gexf"
     set +e
-    gephi "$gexf"
+    "''${GEPHI_BIN}" "$gexf"
     status=$?
     set -e
     exit "$status"

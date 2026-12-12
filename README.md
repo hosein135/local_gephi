@@ -2,7 +2,7 @@
 
 The public [ISCAS'85](https://www.pld.ttu.ee/~maksim/benchmarks/iscas85/bench/) combinational benchmarks, opened in the [Gephi](https://gephi.org) desktop window. The layout follows `../neo4j`: a Nix flake pinned with tack, and a database built from a published dataset. Gephi shows the graph.
 
-Gephi is **`pkgs.gephi`** from NixOS 25.05 (Gephi 0.10.1). There is no Postgres and no Neo4j service. The database is SQLite. Each circuit is also written as GEXF, which Gephi opens directly.
+Gephi is **`pkgs.gephi`** from NixOS 25.05 (Gephi 0.10.1). There is no Postgres and no Neo4j service. The database is SQLite. Each circuit is also written as GEXF 1.3, the format Gephi 0.10 writes and opens.
 
 The eleven netlists are the gate-level suite released by Franc Brglez and Hideo Fujiwara at ISCAS 1985 and reused ever since for test, synthesis, and physical design. The files in `database/iscas85/` were retrieved from the copy in [SiddharthaG09/gridlock](https://github.com/SiddharthaG09/gridlock/tree/master/benchmarks), which matches the TalTech mirror of those netlists. What each circuit implements follows Hansen, Yalcin, and Hayes and the [USC SPORT-lab listing](https://sportlab.usc.edu/~msabrishami/benchmarks.html):
 

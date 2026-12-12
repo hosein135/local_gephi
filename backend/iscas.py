@@ -13,6 +13,7 @@ import os
 import re
 import sqlite3
 import xml.sax.saxutils as xml
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(os.environ.get("GEPHI_IC_ROOT", Path(__file__).resolve().parents[1]))
@@ -140,6 +141,7 @@ def circuit_rows(name: str, role: str, function: str, parsed: dict) -> tuple[dic
 
 
 def write_gexf(path: Path, title: str, description: str, nodes: list[dict], wires: list[tuple[str, str]]) -> None:
+    # pkgs.gephi 0.10.1 logs "GEXF version 1.2 (deprecated)" and writes 1.3 itself.
     colors = {
         "input": (29, 78, 137),
         "gate": (184, 67, 47),
@@ -147,9 +149,16 @@ def write_gexf(path: Path, title: str, description: str, nodes: list[dict], wire
     }
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
-        '<gexf xmlns="http://www.gexf.net/1.2draft" xmlns:viz="http://www.gexf.net/1.2draft/viz" version="1.2">',
-        "  <meta>",
+        (
+            '<gexf xmlns="http://gexf.net/1.3" '
+            'xmlns:viz="http://gexf.net/1.3/viz" '
+            'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
+            'xsi:schemaLocation="http://gexf.net/1.3 http://gexf.net/1.3/gexf.xsd" '
+            'version="1.3">'
+        ),
+        f'  <meta lastmodifieddate="{date.today().isoformat()}">',
         "    <creator>gephi-ic</creator>",
+        f"    <title>{xml.escape(title)}</title>",
         f"    <description>{xml.escape(description)}</description>",
         "  </meta>",
         '  <graph mode="static" defaultedgetype="directed">',
@@ -183,8 +192,6 @@ def write_gexf(path: Path, title: str, description: str, nodes: list[dict], wire
     lines.append("  </graph>")
     lines.append("</gexf>")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    if title:
-        return
 
 
 def build() -> list[dict]:
